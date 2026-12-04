@@ -1,0 +1,39 @@
+name: Benchmark scripts
+on:
+  push:
+    paths:
+      - 'ttft.py'
+      - 'summarize.py'
+      - 'run_benchmarks.sh'
+      - '.github/workflows/benchmark-scripts.yml'
+  pull_request:
+    paths:
+      - 'ttft.py'
+      - 'summarize.py'
+      - 'run_benchmarks.sh'
+      - '.github/workflows/benchmark-scripts.yml'
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m compileall -q ttft.py summarize.py
+      - run: bash -n run_benchmarks.sh
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from summarize import collect_metrics, CONCURRENCIES
+          with TemporaryDirectory() as folder:
+              root = Path(folder)
+              for concurrency in CONCURRENCIES:
+                  (root / f"bench_c{concurrency}.txt").write_text(
+                      f"Output token throughput (tok/s): {concurrency}.0\n"
+                  )
+              rows = collect_metrics(root)
+              assert rows["Output token throughput (tok/s)"][20] == "20.0"
+              assert len(rows["Output token throughput (tok/s)"]) == 4
+          PY
